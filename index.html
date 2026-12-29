@@ -246,7 +246,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{out
     <div class="qtybox" id="qtybox" hidden>
       <div><div class="pick" id="pickName"></div><div class="meta" id="pickMeta" style="display:flex;gap:6px;color:var(--muted);font-size:13px;margin-top:4px"></div></div>
       <label><span data-t="qty"></span>
-        <div class="row"><input id="pickQty" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span class="unit" id="pickUnit"></span></div>
+        <div class="row"><input id="pickQty" dir="ltr" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span class="unit" id="pickUnit"></span></div>
       </label>
       <p class="err-msg" id="pickErr" hidden data-t="qtyErr"></p>
       <div class="acts">
@@ -333,7 +333,9 @@ const itemsOf = d => ITEMS[d];
 const findItem = (d,id) => ITEMS[d].find(x=>x.id===id);
 const cart = () => state.carts[state.dept];
 const toLatinDigits = s => String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g,d=>"۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٫,]/g,".");
-const num = s => { const v = parseFloat(toLatinDigits(s)); return isFinite(v)? v : 0 };
+/* keep only digits and one decimal point: phone keyboards can add invisible direction marks or spaces */
+const cleanNum = s => { let t = toLatinDigits(s).replace(/[^0-9.]/g,""); const i = t.indexOf("."); if(i>=0) t = t.slice(0,i+1) + t.slice(i+1).replace(/\./g,""); return t };
+const num = s => { const v = parseFloat(cleanNum(s)); return isFinite(v)? v : 0 };
 const fmt = v => (Math.round(v*1000)/1000).toLocaleString("en-US");
 const norm = s => String(s).toLowerCase().replace(/['’`]/g,"").replace(/[إأآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[ًٌٍَُِّْـ]/g,"").replace(/[()\-–.&]/g," ");
 function persist(){ store.set("otf.carts", JSON.stringify(state.carts)); }
@@ -374,7 +376,7 @@ function renderLines(){
     const other = state.lang==="ar"? it.en : it.ar;
     const bad = r.q!=="" && num(r.q)<=0 || r.q==="";
     return `<div class="line"><div class="nm">${L(it)}<div class="meta"><span class="id">${it.id}</span><span>${other}</span></div></div>
-      <div class="qty"><input value="${r.q}" data-i="${i}" inputmode="decimal" aria-label="${tr("qty")} ${L(it)}" class="${bad?"err":""}"><span>${L(UNITS[it.u])}</span></div>
+      <div class="qty"><input value="${r.q}" data-i="${i}" dir="ltr" inputmode="decimal" aria-label="${tr("qty")} ${L(it)}" class="${bad?"err":""}"><span>${L(UNITS[it.u])}</span></div>
       <button class="rm" type="button" data-rm="${i}" aria-label="${tr("remove")} ${L(it)}">×</button></div>`;
   }).join("");
 }
@@ -438,7 +440,7 @@ function choose(id){
   setTimeout(()=>$("pickQty").focus(),30);
 }
 function commitPick(close){
-  const v = toLatinDigits($("pickQty").value.trim());
+  const v = cleanNum($("pickQty").value);
   if(!(num(v)>0)){ $("pickErr").hidden=false; $("pickQty").focus(); return }
   markUsed(); edited();
   const c = cart(); const ex = c.find(r=>r.id===state.pick.id);
@@ -681,7 +683,7 @@ $("backSearch").addEventListener("click",()=>{showSearch();renderResults();$("q"
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeSheet(b.closest(".scrim"))));
 document.querySelectorAll(".scrim").forEach(s=>s.addEventListener("click",e=>{ if(e.target===s) closeSheet(s) }));
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") document.querySelectorAll(".scrim").forEach(s=>s.hidden=true) });
-$("lines").addEventListener("input",e=>{ if(e.target.dataset.i!=null){ markUsed(); edited(); cart()[+e.target.dataset.i].q = toLatinDigits(e.target.value); e.target.classList.toggle("err", !(num(e.target.value)>0)); persist() } });
+$("lines").addEventListener("input",e=>{ if(e.target.dataset.i!=null){ markUsed(); edited(); cart()[+e.target.dataset.i].q = cleanNum(e.target.value); e.target.classList.toggle("err", !(num(e.target.value)>0)); persist() } });
 $("lines").addEventListener("click",e=>{ const b=e.target.closest("[data-rm]"); if(!b)return; markUsed(); edited(); cart().splice(+b.dataset.rm,1); persist(); render() });
 $("phone").addEventListener("input",()=>store.set("otf.phone",$("phone").value));
 $("newOrder").addEventListener("click",()=>{ state.carts[state.dept]=[]; state.nums[state.dept]=null; saveNums(); $("notes").value=""; state.prio="normal"; markUsed(); persist(); applyLang(); toast(tr("cleared")) });
